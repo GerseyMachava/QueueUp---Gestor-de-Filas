@@ -2,7 +2,6 @@ package queueup.api.services;
 
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -22,6 +21,8 @@ import org.springframework.transaction.annotation.Transactional;
 import queueup.api.auth.Services.AuthService;
 import queueup.api.dtos.requests.TicketRequestDto;
 import queueup.api.dtos.responses.TicketResponseDto;
+import queueup.api.dtos.responses.CurrentCalledTicket;
+import queueup.api.dtos.responses.PublicDashboardResponse;
 import queueup.api.dtos.responses.PublicTicketStatusDto;
 import queueup.api.entities.Category;
 import queueup.api.entities.Ticket;
@@ -44,7 +45,8 @@ public class TicketService {
 
     private static final Map<Status, Set<Status>> ALLOWED_TRANSITIONS = Map.of(
             Status.WAITING, Set.of(Status.CALLED, Status.ABANDONED, Status.NO_SHOW),
-            Status.CALLED, Set.of(Status.IN_SERVICE, Status.WAITING, Status.ABANDONED, Status.NO_SHOW),
+            Status.CALLED,
+            Set.of(Status.IN_SERVICE, Status.WAITING, Status.COMPLETED, Status.ABANDONED, Status.NO_SHOW),
             Status.IN_SERVICE, Set.of(Status.COMPLETED, Status.ABANDONED),
             Status.COMPLETED, Set.of(),
             Status.ABANDONED, Set.of(),
@@ -182,6 +184,7 @@ public class TicketService {
         ticket.setStatus(status);
     }
 
+    @Transactional(readOnly = true)
     public Page<TicketResponseDto> getAllBusinessTickets(Pageable page) {
         Long businessId = authService.isSuperAdmin()
                 ? null
@@ -226,25 +229,8 @@ public class TicketService {
             estimatedWaitMinutes = (int) (position * ticket.getCategory().getAverageServiceTimeMinutes());
         }
 
-        return new PublicTicketStatusDto(
-                ticket.getTicketNumber(),
-                maskName(ticket.getCustomerName()),
-                ticket.getCategory().getName(),
-                ticket.getStatus().name(),
-                position,
-                estimatedWaitMinutes,
-                ticket.getCalledAt(),
-                ticket.getServedAt(),
-                ticket.getFinishedAt());
-    }
+        return mapper.toPublicTicketStatusDto(ticket, estimatedWaitMinutes, position);
 
-    private String maskName(String name) {
-        if (name == null || name.isBlank())
-            return "";
-        String[] parts = name.trim().split("\\s+");
-        if (parts.length == 1)
-            return parts[0];
-        return parts[0] + " " + parts[parts.length - 1].charAt(0) + ".";
     }
 
     @Transactional
@@ -268,8 +254,27 @@ public class TicketService {
             throw new BusinessException("No waiting tickets in this queue", HttpStatus.NO_CONTENT);
         }
 
+
         Ticket ticket = next.get(0);
         applyStatusTransition(ticket, Status.CALLED.name());
         return mapper.toResponseDto(ticketRepository.save(ticket));
+    }
+
+    @Transactional
+    public TicketResponseDto findCurrentCalledTicket() {
+        Ticket currentCalledTicket = ticketRepository
+                .findByStatusAndBusinessId(Status.CALLED, authService.getLoggedInBusinessId())
+                .orElseThrow(() -> new BusinessException("No called tickets in this queue", HttpStatus.NO_CONTENT));
+        return mapper.toResponseDto(currentCalledTicket);
+    }
+
+    @Transactional(readOnly = true)
+    public PublicDashboardResponse getPublicDashboardTicket(String businessSlug) {
+        Ticket ticket = ticketRepository.findFirstByBusinessSlugAndStatusOrderByCalledAtDesc(
+                businessSlug, Status.CALLED).orElse(null);
+
+        List<Ticket> next = ticketRepository.findNextWaitingByBusinessSlug(
+                businessSlug, PageRequest.of(0, 6));
+        return mapper.toPublicDashboardResponse(ticket, next);
     }
 }

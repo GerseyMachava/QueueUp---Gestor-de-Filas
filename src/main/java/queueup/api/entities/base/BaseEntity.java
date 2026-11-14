@@ -1,7 +1,6 @@
 package queueup.api.entities.base;
 
 import java.time.Instant;
-import java.time.LocalDateTime;
 
 import org.springframework.data.annotation.CreatedBy;
 import org.springframework.data.annotation.CreatedDate;

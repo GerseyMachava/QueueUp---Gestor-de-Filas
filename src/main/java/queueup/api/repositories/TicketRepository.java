@@ -97,6 +97,7 @@ public interface TicketRepository extends JpaRepository<Ticket, Long> {
 			@Param("categoryId") Long categoryId,
 			Pageable pageable);
 
+
 	@Query("""
 			SELECT t FROM Ticket t
 			WHERE t.ticketNumber = :ticketNumber
@@ -110,80 +111,93 @@ public interface TicketRepository extends JpaRepository<Ticket, Long> {
 			SELECT t FROM Ticket t
 			WHERE t.publicCode = :publicCode
 				AND t.business.slug = :slug
-				""")
+			""")
 	Optional<Ticket> findByPublicCodeAndBusinessSlug(@Param("publicCode") String publicCode,
 			@Param("slug") String slug);
 
+	Optional<Ticket> findFirstByBusinessSlugAndStatusOrderByCalledAtDesc(String slug, Status status);
 
+	@Query("""
+			SELECT t FROM Ticket t
+			WHERE t.business.slug = :slug
+			  AND (t.status = queueup.api.entities.enums.Status.WAITING
+			       OR t.status = queueup.api.entities.enums.Status.IN_SERVICE)
+			ORDER BY CASE WHEN t.priority = PRIORITY THEN 0 ELSE 1 END,
+			      t.createdAt ASC,
+			      t.id ASC
+			""")
+	List<Ticket> findNextWaitingByBusinessSlug(
+			@Param("slug") String slug,
+			Pageable pageable);
 
+	@Query("""
+			SELECT COUNT(t) FROM Ticket t
+			WHERE t.business.id = :businessId
+			  AND t.status = :status
+			  AND t.finishedAt >= :start
+			  AND t.finishedAt <  :end
+			""")
+	long countByBusinessAndStatusAndFinishedAtBetween(
+			@Param("businessId") Long businessId,
+			@Param("status") Status status,
+			@Param("start") Instant start,
+			@Param("end") Instant end);
 
+	long countByBusinessIdAndStatus(Long businessId, Status status);
 
-@Query("""
-    SELECT COUNT(t) FROM Ticket t
-    WHERE t.business.id = :businessId
-      AND t.status = :status
-      AND t.finishedAt >= :start
-      AND t.finishedAt <  :end
-    """)
-long countByBusinessAndStatusAndFinishedAtBetween(
-        @Param("businessId") Long businessId,
-        @Param("status") Status status,
-        @Param("start") Instant start,
-        @Param("end") Instant end);
+	@Query(value = """
+			SELECT AVG(TIMESTAMPDIFF(MINUTE, created_at, called_at))
+			FROM tickets
+			WHERE business_id = :businessId
+			  AND called_at IS NOT NULL
+			  AND created_at >= :start
+			  AND created_at <  :end
+			""", nativeQuery = true)
+	Double avgWaitTimeMinutes(
+			@Param("businessId") Long businessId,
+			@Param("start") Instant start,
+			@Param("end") Instant end);
 
-long countByBusinessIdAndStatus(Long businessId, Status status);
+	@Query(value = """
+			SELECT
+			    c.id, c.name, COUNT(t.id),
+			    AVG(TIMESTAMPDIFF(MINUTE, t.created_at, t.called_at))
+			FROM tickets t
+			JOIN categories c ON c.id = t.category_id
+			WHERE t.business_id = :businessId
+			  AND t.status = 'COMPLETED'
+			  AND t.finished_at >= :start
+			  AND t.finished_at <  :end
+			GROUP BY c.id, c.name
+			""", nativeQuery = true)
+	List<Object[]> getCategoryMetricsRaw(
+			@Param("businessId") Long businessId,
+			@Param("start") Instant start,
+			@Param("end") Instant end);
 
-@Query(value = """
-    SELECT AVG(TIMESTAMPDIFF(MINUTE, created_at, called_at))
-    FROM tickets
-    WHERE business_id = :businessId
-      AND called_at IS NOT NULL
-      AND created_at >= :start
-      AND created_at <  :end
-    """, nativeQuery = true)
-Double avgWaitTimeMinutes(
-        @Param("businessId") Long businessId,
-        @Param("start") Instant start,
-        @Param("end") Instant end);
+	@Query("""
+			SELECT SUM(CASE WHEN t.status = :abandonedStatus THEN 1 ELSE 0 END) * 100.0 / COUNT(t)
+			FROM Ticket t
+			WHERE t.business.id = :businessId
+			  AND t.createdAt >= :start
+			  AND t.createdAt <  :end
+			""")
+	Double abandonmentRate(
+			@Param("businessId") Long businessId,
+			@Param("abandonedStatus") Status abandonedStatus,
+			@Param("start") Instant start,
+			@Param("end") Instant end);
 
-@Query(value = """
-    SELECT
-        c.id, c.name, COUNT(t.id),
-        AVG(TIMESTAMPDIFF(MINUTE, t.created_at, t.called_at))
-    FROM tickets t
-    JOIN categories c ON c.id = t.category_id
-    WHERE t.business_id = :businessId
-      AND t.status = 'COMPLETED'
-      AND t.finished_at >= :start
-      AND t.finished_at <  :end
-    GROUP BY c.id, c.name
-    """, nativeQuery = true)
-List<Object[]> getCategoryMetricsRaw(
-        @Param("businessId") Long businessId,
-        @Param("start") Instant start,
-        @Param("end") Instant end);
+	@Query("""
+			SELECT COUNT(t) FROM Ticket t
+			WHERE t.business.id = :businessId
+			  AND t.createdAt >= :start
+			  AND t.createdAt <  :end
+			""")
+	long countByBusinessAndCreatedAtBetween(
+			@Param("businessId") Long businessId,
+			@Param("start") Instant start,
+			@Param("end") Instant end);
 
-@Query("""
-    SELECT SUM(CASE WHEN t.status = :abandonedStatus THEN 1 ELSE 0 END) * 100.0 / COUNT(t)
-    FROM Ticket t
-    WHERE t.business.id = :businessId
-      AND t.createdAt >= :start
-      AND t.createdAt <  :end
-    """)
-Double abandonmentRate(
-        @Param("businessId") Long businessId,
-        @Param("abandonedStatus") Status abandonedStatus,
-        @Param("start") Instant start,
-        @Param("end") Instant end);
-
-@Query("""
-    SELECT COUNT(t) FROM Ticket t
-    WHERE t.business.id = :businessId
-      AND t.createdAt >= :start
-      AND t.createdAt <  :end
-    """)
-long countByBusinessAndCreatedAtBetween(
-        @Param("businessId") Long businessId,
-        @Param("start") Instant start,
-        @Param("end") Instant end);
+	Optional<Ticket> findByStatusAndBusinessId(Status status, Long businessId);
 }

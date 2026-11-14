@@ -20,6 +20,7 @@ public class CategoryMapper {
 
     public CategoryResponseDto toResponseDto(Category entity) {
         return new CategoryResponseDto(
+                entity.getId(),
                 entity.getName(),
                 entity.getDefaultPriority().toString(),
                 entity.getAverageServiceTimeMinutes(),
@@ -42,7 +43,8 @@ public class CategoryMapper {
 
     public void updateEntityFromRequestDto(CategoryRequestDto requestDto, Category existingEntity, Business business) {
         existingEntity.setName(requestDto.name());
-        existingEntity.setDefaultPriority(EnumUtils.parse(Priority.class, requestDto.defaultPriority(), "defaultPriority"));
+        existingEntity
+                .setDefaultPriority(EnumUtils.parse(Priority.class, requestDto.defaultPriority(), "defaultPriority"));
         existingEntity.setAverageServiceTimeMinutes(requestDto.averageServiceTimeMinutes());
         existingEntity.setBusiness(business);
         existingEntity.setPrefix(requestDto.prefix());
