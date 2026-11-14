@@ -76,8 +76,10 @@ public interface TicketRepository extends JpaRepository<Ticket, Long> {
 	@Query("""
 			    SELECT t FROM Ticket t
 			    WHERE (:businessId IS NULL OR t.business.id = :businessId)
+			      AND (:status IS NULL OR t.status = :status)
 			""")
-	Page<Ticket> findAllFilteredByBusiness(@Param("businessId") Long businessId, Pageable pageable);
+	Page<Ticket> findAllFilteredByBusiness(@Param("businessId") Long businessId, @Param("status") Status status,
+			Pageable pageable);
 
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("""
@@ -96,7 +98,6 @@ public interface TicketRepository extends JpaRepository<Ticket, Long> {
 			@Param("businessId") Long businessId,
 			@Param("categoryId") Long categoryId,
 			Pageable pageable);
-
 
 	@Query("""
 			SELECT t FROM Ticket t
@@ -118,14 +119,14 @@ public interface TicketRepository extends JpaRepository<Ticket, Long> {
 	Optional<Ticket> findFirstByBusinessSlugAndStatusOrderByCalledAtDesc(String slug, Status status);
 
 	@Query("""
-			SELECT t FROM Ticket t
-			WHERE t.business.slug = :slug
-			  AND (t.status = queueup.api.entities.enums.Status.WAITING
-			       OR t.status = queueup.api.entities.enums.Status.IN_SERVICE)
-			ORDER BY CASE WHEN t.priority = PRIORITY THEN 0 ELSE 1 END,
-			      t.createdAt ASC,
-			      t.id ASC
-			""")
+						SELECT t FROM Ticket t
+						WHERE t.business.slug = :slug
+						  AND (t.status = queueup.api.entities.enums.Status.WAITING
+						       OR t.status = queueup.api.entities.enums.Status.IN_SERVICE)
+			ORDER BY CASE WHEN t.priority = queueup.api.entities.enums.Priority.PRIORITY THEN 0 ELSE 1 END,
+						      t.createdAt ASC,
+						      t.id ASC
+						""")
 	List<Ticket> findNextWaitingByBusinessSlug(
 			@Param("slug") String slug,
 			Pageable pageable);
@@ -199,5 +200,5 @@ public interface TicketRepository extends JpaRepository<Ticket, Long> {
 			@Param("start") Instant start,
 			@Param("end") Instant end);
 
-	Optional<Ticket> findByStatusAndBusinessId(Status status, Long businessId);
+	Optional<Ticket> findFirstByStatusAndBusinessIdOrderByCalledAtDesc(Status status, Long businessId);
 }

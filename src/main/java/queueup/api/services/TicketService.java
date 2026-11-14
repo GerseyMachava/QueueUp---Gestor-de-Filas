@@ -185,12 +185,12 @@ public class TicketService {
     }
 
     @Transactional(readOnly = true)
-    public Page<TicketResponseDto> getAllBusinessTickets(Pageable page) {
+    public Page<TicketResponseDto> getAllBusinessTickets(Status status, Pageable page) {
         Long businessId = authService.isSuperAdmin()
                 ? null
                 : authService.getLoggedInBusinessId();
         return mapper.toResponseDtoPage(
-                ticketRepository.findAllFilteredByBusiness(businessId, page));
+                ticketRepository.findAllFilteredByBusiness(businessId, status, page));
     }
 
     public TicketResponseDto getTicketById(Long id) {
@@ -254,7 +254,6 @@ public class TicketService {
             throw new BusinessException("No waiting tickets in this queue", HttpStatus.NO_CONTENT);
         }
 
-
         Ticket ticket = next.get(0);
         applyStatusTransition(ticket, Status.CALLED.name());
         return mapper.toResponseDto(ticketRepository.save(ticket));
@@ -263,7 +262,7 @@ public class TicketService {
     @Transactional
     public TicketResponseDto findCurrentCalledTicket() {
         Ticket currentCalledTicket = ticketRepository
-                .findByStatusAndBusinessId(Status.CALLED, authService.getLoggedInBusinessId())
+                .findFirstByStatusAndBusinessIdOrderByCalledAtDesc(Status.CALLED, authService.getLoggedInBusinessId())
                 .orElseThrow(() -> new BusinessException("No called tickets in this queue", HttpStatus.NO_CONTENT));
         return mapper.toResponseDto(currentCalledTicket);
     }
