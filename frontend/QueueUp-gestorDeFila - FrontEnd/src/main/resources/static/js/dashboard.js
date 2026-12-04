@@ -4,7 +4,6 @@ let pollingInterval = null;
 function init() {
     requireAuth();
     loadQueue();
-    loadCurrentCalledTicket();
     handleCallNext();
     handleLogout();
     startPolling();
@@ -14,8 +13,8 @@ function init() {
 async function loadQueue() {
     try {
         //api.get('/tickets?status=WAITING&sort=priority,asc&sort=createdAt,asc'), chama renderQueue(tickets)
-        const apiResponse = await api.get('/tickets')
-        const tickets = apiResponse.data.content;
+        const pageData = await api.get('/tickets?status=WAITING&sort=createdAt,asc');
+        const tickets = pageData.content;
         renderQueue(tickets)
 
 
@@ -53,10 +52,9 @@ function handleCallNext() {
     if (!callNextBtn) return;
     callNextBtn.addEventListener("click", async () => {
         try {
-            const apiResponse = await api.post('/queue/next');
-            const ticket = apiResponse.data;
+            const ticket = await api.post('/queue/next');
 
-            renderCurrentCalledtDisplay(ticket);
+            renderCurrentTicketDisplay(ticket);
             loadQueue();
         } catch (error) {
             console.error("Error ao chamar proximo", error.message);
@@ -66,19 +64,8 @@ function handleCallNext() {
     });
 
 }
-async function getCurrentCalledTicket() {
-    try {
-        const apiResponse = await api.get('/queue/getCurrentTicket');
-        return apiResponse.data
-    } catch (error) {
-        console.error("Nenhum ticket chamado no momento", error.message);
-        return null
-    }
-}
-async function loadCurrentCalledTicket() {
-    const currentTicket = await getCurrentCalledTicket();
-    renderCurrentTicketDisplay(currentTicket);
-}
+
+
 function renderCurrentTicketDisplay(ticket) {
     const currentTicketElement = document.getElementById("current-ticket");
     if (!currentTicketElement) return;
@@ -95,7 +82,6 @@ function handleLogout() {
     const logoutButton = document.getElementById("logout-btn");
     logoutButton.addEventListener("click", () => {
         logout();
-        window.location.href = "login.html";
     });
 }
 

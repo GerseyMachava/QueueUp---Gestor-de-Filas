@@ -3,18 +3,22 @@ import { api } from './api.js'
 let pollingInterval;
 function init() {
     loadCurrent();
-    //startPolling()
+    startPolling()
 }
 
 //api.get('/public/{slug}/queue/current') (sem token — endpoint público), chama render()
 async function loadCurrent() {
     try {
-        const slug = new URLSearchParams(window.location.search).get('slug') || 'default-slug';
-        const apiResponse = await api.get(`/public/${slug}/queue/current`);
-        const ticketData = apiResponse.data;
+        const slug = new URLSearchParams(window.location.search).get('slug');
+        if (!slug) {
+            showError("Slug não informado. Use ?slug=seu-business");
+            return;
+        }
+        const ticketData = await api.get(`/public/${slug}/queue/current`);
         render(ticketData);
     } catch (error) {
         console.error('Error loading current ticket:', error);
+        showError("Estabelecimento não encontrado ou erro de conexão.");
     }
 }
 //Renderiza current (destaque) e next (lista)
@@ -26,8 +30,15 @@ function render(data) {
 //Mostra o último chamado grande
 function renderCurrentCalledTicket(ticketData) {
     const currentTicket = ticketData.current;
-    const currentTicketElement = document.getElementById("current-ticket");
-    currentTicketElement.textContent = currentTicket.ticketNumber + " - " + currentTicket.customerNameMasked + " - " + currentTicket.categoryName;
+    const element = document.getElementById("current-ticket");
+    if (!element) return;
+
+    if (!currentTicket) {
+        element.textContent = "Aguardando chamadas...";
+        return;
+    }
+
+    element.textContent = `${currentTicket.ticketNumber} - ${currentTicket.customerNameMasked} - ${currentTicket.categoryName}`;
 }
 
 //Lista os próximos 5
@@ -35,6 +46,7 @@ function renderNext(ticketData) {
     const waitingTicketsList = ticketData.next;
     const liElement = document.getElementById("waiting-tickets-list")
 
+    if (!liElement) return;
     liElement.innerHTML = "";
 
 
@@ -42,7 +54,8 @@ function renderNext(ticketData) {
         liElement.innerHTML = "<li>Nenhum ticket na lista de espera</li>";
 
         return
-    } return waitingTicketsList.forEach(ticket => {
+    } 
+    waitingTicketsList.forEach(ticket => {
         const li = document.createElement("li");
         li.textContent = ticket.ticketNumber + " - " + ticket.customerNameMasked + " - " + ticket.status;
         liElement.appendChild(li);
@@ -52,5 +65,11 @@ function startPolling() {
     pollingInterval = setInterval(loadCurrent, 5000);
 }
 
+function showError(message) {
+    const element = document.getElementById("current-ticket");
+    if (element) element.textContent = message;
+    const listElement = document.getElementById("waiting-tickets-list");
+    if (listElement) listElement.innerHTML = "";
+}
 
 document.addEventListener("DOMContentLoaded", init);

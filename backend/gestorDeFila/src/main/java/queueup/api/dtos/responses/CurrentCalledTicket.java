@@ -6,6 +6,7 @@ public record CurrentCalledTicket(
     String ticketNumber,
     String customerNameMasked,
     String categoryName,
+    String status,
     Instant calledAt
 ) {
 

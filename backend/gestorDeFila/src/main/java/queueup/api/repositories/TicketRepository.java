@@ -76,8 +76,10 @@ public interface TicketRepository extends JpaRepository<Ticket, Long> {
 	@Query("""
 			    SELECT t FROM Ticket t
 			    WHERE (:businessId IS NULL OR t.business.id = :businessId)
+			      AND (:status IS NULL OR t.status = :status)
 			""")
-	Page<Ticket> findAllFilteredByBusiness(@Param("businessId") Long businessId, Pageable pageable);
+	Page<Ticket> findAllFilteredByBusiness(@Param("businessId") Long businessId, @Param("status") Status status,
+			Pageable pageable);
 
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("""
@@ -96,17 +98,6 @@ public interface TicketRepository extends JpaRepository<Ticket, Long> {
 			@Param("businessId") Long businessId,
 			@Param("categoryId") Long categoryId,
 			Pageable pageable);
-
-	@Lock(LockModeType.PESSIMISTIC_WRITE)
-	@Query("""
-			SELECT t FROM Ticket t
-			WHERE t.business.id = :businessId
-			    AND (:categoryId IS NULL OR t.category.id = :categoryId)
-			    AND t.status = queueup.api.entities.enums.Status.CALLED
-			""")
-	List<Ticket> findCalledTickets(
-			@Param("businessId") Long businessId,
-			@Param("categoryId") Long categoryId);
 
 	@Query("""
 			SELECT t FROM Ticket t
@@ -128,14 +119,17 @@ public interface TicketRepository extends JpaRepository<Ticket, Long> {
 	Optional<Ticket> findFirstByBusinessSlugAndStatusOrderByCalledAtDesc(String slug, Status status);
 
 	@Query("""
-			SELECT t
-			FROM Ticket t
-			WHERE t.business.slug = :slug
-			AND status = queueup.api.entities.enums.Status.WAITING or status = queueup.api.entities.enums.Status.IN_SERVICE
-			ORDER BY t.createdAt ASC
-			LIMIT 6
-			""")
-	List<Ticket> findMostRecentTicketsfrombusinessSlug(String slug);
+						SELECT t FROM Ticket t
+						WHERE t.business.slug = :slug
+						  AND (t.status = queueup.api.entities.enums.Status.WAITING
+						       OR t.status = queueup.api.entities.enums.Status.IN_SERVICE)
+			ORDER BY CASE WHEN t.priority = queueup.api.entities.enums.Priority.PRIORITY THEN 0 ELSE 1 END,
+						      t.createdAt ASC,
+						      t.id ASC
+						""")
+	List<Ticket> findNextWaitingByBusinessSlug(
+			@Param("slug") String slug,
+			Pageable pageable);
 
 	@Query("""
 			SELECT COUNT(t) FROM Ticket t
@@ -206,5 +200,5 @@ public interface TicketRepository extends JpaRepository<Ticket, Long> {
 			@Param("start") Instant start,
 			@Param("end") Instant end);
 
-	Optional<Ticket> findByStatus(Status status);
+	Optional<Ticket> findFirstByStatusAndBusinessIdOrderByCalledAtDesc(Status status, Long businessId);
 }

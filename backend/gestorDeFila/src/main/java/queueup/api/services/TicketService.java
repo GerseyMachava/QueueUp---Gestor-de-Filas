@@ -45,7 +45,8 @@ public class TicketService {
 
     private static final Map<Status, Set<Status>> ALLOWED_TRANSITIONS = Map.of(
             Status.WAITING, Set.of(Status.CALLED, Status.ABANDONED, Status.NO_SHOW),
-            Status.CALLED, Set.of(Status.IN_SERVICE, Status.WAITING, Status.COMPLETED, Status.ABANDONED, Status.NO_SHOW),
+            Status.CALLED,
+            Set.of(Status.IN_SERVICE, Status.WAITING, Status.COMPLETED, Status.ABANDONED, Status.NO_SHOW),
             Status.IN_SERVICE, Set.of(Status.COMPLETED, Status.ABANDONED),
             Status.COMPLETED, Set.of(),
             Status.ABANDONED, Set.of(),
@@ -184,12 +185,12 @@ public class TicketService {
     }
 
     @Transactional(readOnly = true)
-    public Page<TicketResponseDto> getAllBusinessTickets(Pageable page) {
+    public Page<TicketResponseDto> getAllBusinessTickets(Status status, Pageable page) {
         Long businessId = authService.isSuperAdmin()
                 ? null
                 : authService.getLoggedInBusinessId();
         return mapper.toResponseDtoPage(
-                ticketRepository.findAllFilteredByBusiness(businessId, page));
+                ticketRepository.findAllFilteredByBusiness(businessId, status, page));
     }
 
     public TicketResponseDto getTicketById(Long id) {
@@ -253,12 +254,6 @@ public class TicketService {
             throw new BusinessException("No waiting tickets in this queue", HttpStatus.NO_CONTENT);
         }
 
-        List<Ticket> currentlyCalled = ticketRepository.findCalledTickets(businessId, categoryId);
-        for (Ticket calledTicket : currentlyCalled) {
-            applyStatusTransition(calledTicket, Status.COMPLETED.name());
-        }
-        ticketRepository.saveAll(currentlyCalled);
-
         Ticket ticket = next.get(0);
         applyStatusTransition(ticket, Status.CALLED.name());
         return mapper.toResponseDto(ticketRepository.save(ticket));
@@ -266,7 +261,8 @@ public class TicketService {
 
     @Transactional
     public TicketResponseDto findCurrentCalledTicket() {
-        Ticket currentCalledTicket = ticketRepository.findByStatus(Status.CALLED)
+        Ticket currentCalledTicket = ticketRepository
+                .findFirstByStatusAndBusinessIdOrderByCalledAtDesc(Status.CALLED, authService.getLoggedInBusinessId())
                 .orElseThrow(() -> new BusinessException("No called tickets in this queue", HttpStatus.NO_CONTENT));
         return mapper.toResponseDto(currentCalledTicket);
     }
@@ -274,10 +270,10 @@ public class TicketService {
     @Transactional(readOnly = true)
     public PublicDashboardResponse getPublicDashboardTicket(String businessSlug) {
         Ticket ticket = ticketRepository.findFirstByBusinessSlugAndStatusOrderByCalledAtDesc(
-                businessSlug, Status.CALLED)
-                .orElseThrow(() -> new BusinessException("No called tickets in this queue", HttpStatus.NO_CONTENT));
-        List<Ticket> nextCalledTickets = ticketRepository.findMostRecentTicketsfrombusinessSlug(businessSlug);
+                businessSlug, Status.CALLED).orElse(null);
 
-        return mapper.toPublicDashboardResponse(ticket, nextCalledTickets);
+        List<Ticket> next = ticketRepository.findNextWaitingByBusinessSlug(
+                businessSlug, PageRequest.of(0, 6));
+        return mapper.toPublicDashboardResponse(ticket, next);
     }
 }

@@ -1,10 +1,9 @@
-const API_URL = "http://localhost:8080/api";
+const API_URL ="http://127.0.0.1:8080/api";;
 
-localStorage.removeItem("token");
 
 class ApiClient {
     async request(path, options = {}) {
-        const token = sessionStorage.getItem("token");
+        const token = localStorage.getItem("token");
 
         const headers = {
             "Content-Type": "application/json",
@@ -57,20 +56,19 @@ class ApiClient {
 }
 
 export function setToken(token) {
-    sessionStorage.setItem("token", token);
+    localStorage.setItem("token", token);
 }
 
 export function getToken() {
-    return sessionStorage.getItem("token");
+    return localStorage.getItem("token");
 }
 
 export function isAuthenticated() {
-    return !!sessionStorage.getItem("token");
+    return !!localStorage.getItem("token");
 }
 
 export function clearToken() {
-    sessionStorage.removeItem("token");
-    window.location.href = "login.html";
+    localStorage.removeItem("token");
 }
 
 export const api = new ApiClient();

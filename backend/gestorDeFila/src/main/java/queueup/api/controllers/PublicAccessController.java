@@ -16,7 +16,7 @@ import queueup.api.shared.apiResponse.ApiResponse;
 @RequestMapping("/api/public")
 @RestController
 @AllArgsConstructor
-public class PublicAcessController {
+public class PublicAccessController {
 
     private final TicketService service;
 

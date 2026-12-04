@@ -15,12 +15,13 @@ async function handleSubmit(event) {
     event.preventDefault(); // Evita o recarregamento padrão da página
     clearError();           // Limpa erros anteriores antes de tentar de novo
 
-    const emailInput = document.getElementById("email");
-    const passwordInput = document.getElementById("password");
+    const emailInput = document.getElementById("cl-login02-email");
+    const passwordInput = document.getElementById("cl-login02-pw");
 
     const email = emailInput ? emailInput.value : "";
     const password = passwordInput ? passwordInput.value : "";
 
+    console.log("Tentando login com:", { email, password }); // Log para depuração
     if (!email || !password) {
         showError("Por favor, preencha todos os campos.");
         return;

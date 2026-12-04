@@ -1,6 +1,8 @@
 package queueup.api.mappers;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.IntStream;
 
 import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Component;
@@ -9,7 +11,7 @@ import lombok.AllArgsConstructor;
 
 import queueup.api.dtos.requests.TicketRequestDto;
 import queueup.api.dtos.responses.CurrentCalledTicket;
-import queueup.api.dtos.responses.NextCalledTickets;
+import queueup.api.dtos.responses.NextTicketDto;
 import queueup.api.dtos.responses.PublicDashboardResponse;
 import queueup.api.dtos.responses.PublicTicketStatusDto;
 import queueup.api.dtos.responses.TicketResponseDto;
@@ -74,23 +76,28 @@ public class TicketMapper {
     }
 
     private CurrentCalledTicket toCurrentCalledTicket(Ticket currentTicket) {
+        if (currentTicket == null)
+            return null;
         return new CurrentCalledTicket(
                 currentTicket.getTicketNumber(),
                 maskName(currentTicket.getCustomerName()),
                 currentTicket.getCategory().getName(),
+                currentTicket.getStatus().name(),
                 currentTicket.getCalledAt());
     }
 
     public PublicDashboardResponse toPublicDashboardResponse(Ticket currentCalledTicket,
             List<Ticket> nextCalledTickets) {
         CurrentCalledTicket current = toCurrentCalledTicket(currentCalledTicket);
-        List<NextCalledTickets> next = nextCalledTickets.stream()
-                .map(ticket -> new NextCalledTickets(
-                        ticket.getTicketNumber(),
-                        maskName(ticket.getCustomerName()),
-                        ticket.getStatus().name(),
-                        0))
-                .toList();
+        List<NextTicketDto> next = new ArrayList<>();
+        for (int i = 0; i < nextCalledTickets.size(); i++) {
+            Ticket t = nextCalledTickets.get(i);
+            next.add(new NextTicketDto(
+                    t.getTicketNumber(),
+                    maskName(t.getCustomerName()),
+                    t.getStatus().name(),
+                    i + 1));
+        }
 
         return new PublicDashboardResponse(current, next);
 
